@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crystal rose</title>
+<meta name="claude:search" content="A dark crystal 3D rose with rainbow edge reflections and a playful invitation to play Roblox. Drag to turn it, tap for a spectral ripple, and answer with the Yes or No buttons.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--spec:conic-gradient(from var(--a),#3cf2ff,#6a5cff,#ff4fd8,#ffb14a,#6dffa8,#3cf2ff)}
+@property --a{syntax:'<angle>';inherits:true;initial-value:0deg}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#eef;font-family:'Cormorant Garamond',Georgia,serif}
+canvas{display:block;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent}
+.hint{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;margin:0;padding:14px;text-align:center;color:#fff;font-size:15px;pointer-events:none}
+.glass,button{border:1px solid transparent;background:linear-gradient(155deg,#1a1724,#050408 42%,#000) padding-box,var(--spec) border-box;animation:spin 6s linear infinite}
+@keyframes spin{to{--a:360deg}}
+.glass{border-radius:22px;padding:22px;text-align:center;box-shadow:0 18px 50px #000,0 0 34px #6a5cff33;will-change:transform}
+#ask{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(320px,calc(100vw - 72px));z-index:2}
+h1,h2{margin:0 0 18px;font-weight:600;line-height:1.25;color:#fff;font-family:'Cormorant Garamond',Georgia,serif,'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji'}
+h1{font-size:26px}h2{font-size:34px}
+button{font:600 18px 'Cormorant Garamond',Georgia,serif;color:#fff;padding:10px 30px;margin:0 6px;border-radius:30px;cursor:pointer}
+button:focus-visible{outline:none;filter:brightness(1.8)}
+.yes{box-shadow:0 0 22px #6a5cff88;}
+#no{position:relative;z-index:3;transition:transform .2s}
+#card{position:fixed;inset:0;display:grid;place-items:center;background:#000c;z-index:5}
+#card .glass{width:min(280px,76vw)}
+#card[hidden],button[hidden]{display:none}
+.rip{position:fixed;width:520px;height:520px;margin:-260px;border-radius:50%;pointer-events:none;z-index:6;background:var(--spec);-webkit-mask:radial-gradient(closest-side,#0000 90%,#000 96%,#0000);mask:radial-gradient(closest-side,#0000 90%,#000 96%,#0000);animation:rip .9s ease-out forwards}
+@keyframes rip{from{transform:scale(0);opacity:1}to{transform:scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){.glass,button{animation:none}.rip{display:none}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&display=swap">
+</head>
+<body>
+<p class="hint">Drag to turn the rose. Tap for a ripple.</p>
+<div id="ask" class="glass">
+<h1 id="q">Would you like to play Roblox with me? 😊</h1>
+<button class="yes">Yes</button><button id="no">No</button>
+</div>
+<div id="card" hidden><div class="glass" role="dialog" aria-labelledby="plz"><h2 id="plz">Please 🥺</h2><button class="yes">Yes</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36,1,0.1,100);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.prepend(renderer.domElement);
+
+const uni = {time:{value:0}, rip:{value:9}};
+const crystal = new THREE.ShaderMaterial({
+  uniforms:uni, side:THREE.DoubleSide, extensions:{derivatives:true},
+  vertexShader:`varying vec3 vView,vWorld; varying vec2 vUv;
+    void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vWorld=w.xyz; vec4 v=viewMatrix*w; vView=v.xyz; gl_Position=projectionMatrix*v; }`,
+  fragmentShader:`uniform float time,rip; varying vec3 vView,vWorld; varying vec2 vUv;
+    vec3 spec(float t){ return .5+.5*cos(6.2832*(t+vec3(0.,.33,.67))); }
+    float glint(vec3 n,vec3 v,vec3 l){ return pow(max(dot(reflect(-l,n),v),0.),38.); }
+    void main(){
+      vec3 n=normalize(cross(dFdx(vView),dFdy(vView))), v=normalize(-vView);
+      if(dot(n,v)<0.) n=-n;
+      float f=pow(1.-dot(n,v),2.);
+      float hue=n.x*.55+n.y*.35+f+vWorld.y*.25+time*.04;
+      vec3 col=mix(vec3(.012,.008,.025),vec3(.13,.03,.19),vUv.y*(.4+.6*abs(n.y)));
+      col+=spec(hue)*(f*.65+.05);
+      vec3 l=normalize(vec3(.5,.7,.6)), l2=normalize(vec3(-.7,.2,.5)), d=vec3(.07,0.,0.);
+      col+=vec3(glint(n,v,normalize(l+d)),glint(n,v,l),glint(n,v,normalize(l-d)));
+      col+=spec(hue+.5)*glint(n,v,l2);
+      float edge=max(smoothstep(.91,.99,abs(vUv.x*2.-1.)),smoothstep(.94,.995,vUv.y));
+      col+=spec(vUv.x+vUv.y+time*.12)*edge*.85;
+      float wave=exp(-pow((length(vWorld.xz)-rip*2.)*4.,2.))*max(0.,1.-rip);
+      col+=spec(length(vWorld)-time)*wave*1.4;
+      gl_FragColor=vec4(col,1.);
+    }`
+});
+
+const smooth=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
+const mix=(a,b,t)=>a+(b-a)*t;
+function grid(nu,nv,parent){
+  const g=new THREE.BufferGeometry(), uv=[], idx=[];
+  for(let j=0;j<=nv;j++) for(let i=0;i<=nu;i++){
+    uv.push(i/nu,j/nv);
+    if(i<nu&&j<nv){const a=j*(nu+1)+i,b=a+nu+1; idx.push(a,a+1,b,a+1,b+1,b);}
+  }
+  g.setIndex(idx);
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(uv.length/2*3),3));
+  const m=new THREE.Mesh(g,crystal); m.userData={nu,nv}; m.frustumCulled=false; parent.add(m); return m;
+}
+function shape(m,fn){
+  const {nu,nv}=m.userData, p=m.geometry.attributes.position; let k=0;
+  for(let j=0;j<=nv;j++) for(let i=0;i<=nu;i++){const q=fn(i/nu*2-1,j/nv); p.setXYZ(k++,q[0],q[1],q[2]);}
+  p.needsUpdate=true;
+}
+
+const rose=new THREE.Group(); scene.add(rose);
+const petals=[];
+for(let i=0;i<34;i++){
+  const m=grid(8,9,rose); m.userData.t=i/33; m.userData.a=i*2.39996; m.userData.s=Math.random()*6.28; petals.push(m);
+}
+function updatePetal(m,time,bloom){
+  const {t,a,s}=m.userData, len=.8+.95*t;
+  const open=mix(-.22+.15*t,-.25+1.4*Math.pow(t,1.5),bloom), curl=mix(.1,1.5*t*t,bloom);
+  const span=mix(2.3,1.08,Math.pow(t,.7)), sway=calm?0:Math.sin(time*1.6+s)*(.025+.09*t);
+  shape(m,(u,v)=>{
+    const top=v*(1-.22*u*u*u*u), step=top/8;
+    let r=.04+.05*t, y=-.12*t;
+    for(let n=0;n<8;n++){
+      const w=(n+.5)*step;
+      const phi=mix(1.5,open+sway*w,smooth(0,.5,w))+curl*smooth(.62,1,w)*(.6+.7*u*u);
+      r+=Math.sin(phi)*step*len; y+=Math.cos(phi)*step*len;
+    }
+    const th=a+u*span*Math.pow(Math.sin(Math.min(1,top*1.25)*Math.PI/2),.7);
+    r*=1+.075*u;
+    return [Math.cos(th)*r,y,Math.sin(th)*r];
+  });
+}
+
+const curve=new THREE.CatmullRomCurve3([[0,-.1,0],[.08,-1.4,0],[-.1,-2.8,.05],[.1,-4.6,0]].map(p=>new THREE.Vector3(...p)));
+rose.add(new THREE.Mesh(new THREE.TubeGeometry(curve,24,.08,6),crystal));
+function leaf(len,width,x,y,yaw,droop){
+  const m=grid(6,10,rose);
+  shape(m,(u,v)=>{const w=width*Math.sin(Math.PI*Math.pow(v,.8)); return [v*len,-droop*v*v+Math.abs(u)*w*.45,u*w];});
+  m.position.set(x,y,0); m.rotation.y=yaw;
+}
+for(let i=0;i<5;i++) leaf(1.25,.15,0,-.2,i*1.257+.4,1);
+leaf(1.8,.55,.05,-1.8,.2,.5); leaf(1.6,.5,-.08,-2.5,3.4,.4);
+
+const shards=[];
+for(let i=0;i<(calm?0:12);i++){
+  const m=grid(3,4,scene);
+  shape(m,(u,v)=>{const w=.16*Math.sin((v*.8+.1)*Math.PI); return [u*w,(v-.5)*.38,u*u*.08];});
+  m.position.set((Math.random()-.5)*7,Math.random()*7-4,(Math.random()-.5)*4);
+  m.userData={x:m.position.x,s:Math.random()*6.28}; shards.push(m);
+}
+
+let yaw=0,drag=null,born=0,last=0,time=0,ripAt=-9,px=0,py=0,tx=0,ty=0,moved=0;
+const el=renderer.domElement;
+function ripple(x,y){
+  ripAt=time;
+  const r=document.createElement('i'); r.className='rip'; r.style.left=x+'px'; r.style.top=y+'px';
+  document.body.appendChild(r); setTimeout(()=>r.remove(),900);
+}
+el.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];moved=0;el.setPointerCapture(e.pointerId);});
+addEventListener('pointermove',e=>{
+  px=e.clientX/innerWidth*2-1; py=e.clientY/innerHeight*2-1;
+  if(drag){yaw+=(e.clientX-drag[0])*.008; moved+=Math.abs(e.clientX-drag[0])+Math.abs(e.clientY-drag[1]); drag=[e.clientX,e.clientY];}
+});
+el.addEventListener('pointerup',e=>{if(moved<6) ripple(e.clientX,e.clientY); drag=null;});
+el.addEventListener('pointercancel',()=>drag=null);
+
+const no=document.getElementById('no'), card=document.getElementById('card'), ask=document.getElementById('ask');
+const panels=[ask,card.firstElementChild];
+let tries=0,lastDodge=0;
+function dodge(){
+  if(Date.now()-lastDodge<250) return;
+  lastDodge=Date.now();
+  if(++tries>=5){tries=0; no.style.transform=''; card.hidden=false; return;}
+  const r=no.getBoundingClientRect(), m=new DOMMatrix(getComputedStyle(no).transform);
+  let x,y,k=0;
+  do{x=16+Math.random()*(innerWidth-r.width-32); y=60+Math.random()*(innerHeight-r.height-90);}
+  while(++k<20&&Math.hypot(x-r.left,y-r.top)<120);
+  no.style.transform=`translate(${x-r.left+m.m41}px,${y-r.top+m.m42}px)`;
+}
+no.addEventListener('pointerenter',dodge);
+no.addEventListener('click',dodge);
+document.querySelectorAll('.yes').forEach(b=>b.addEventListener('click',e=>{
+  const r=b.getBoundingClientRect(); ripple(r.left+r.width/2,r.top+r.height/2);
+  document.querySelectorAll('button').forEach(x=>x.hidden=true);
+  const q=document.getElementById('q');
+  q.textContent='Yay! See you in Roblox 😊'; q.style.marginBottom='0';
+  q.insertAdjacentHTML('afterend','<p style="margin:12px 0 0;color:#fff;font-size:22px">Text me!</p>');
+  const h=document.getElementById('plz');
+  h.textContent='Thank you 😊'; h.style.margin='0';
+  h.insertAdjacentHTML('afterend','<p style="margin:14px 0 0;font-size:24px">Text me!</p>');
+  card.hidden=false; card.onclick=()=>card.hidden=true;
+  born=time;
+}));
+
+function resize(){renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); no.style.transform='';}
+addEventListener('resize',resize); resize();
+
+function frame(ms){
+  const dt=Math.min(.05,ms/1000-last); last=ms/1000; time+=dt;
+  uni.time.value=calm?0:time; uni.rip.value=calm?9:time-ripAt;
+  const bloom=calm?1:smooth(0,6,time-born);
+  petals.forEach(p=>updatePetal(p,time,bloom));
+  if(!calm){
+    if(!drag) yaw+=dt*.12;
+    tx+=(px-tx)*.07; ty+=(py-ty)*.07;
+    panels.forEach(p=>p.style.transform=`perspective(700px) translate(${tx*5}px,${ty*5}px) rotateX(${-ty*8}deg) rotateY(${tx*10}deg)`);
+  }
+  rose.rotation.set(ty*.22,yaw,-tx*.18);
+  shards.forEach(m=>{
+    const d=m.userData; m.position.y-=dt*.35;
+    m.position.x=d.x+Math.sin(time*.8+d.s)*.5; m.rotation.set(time*.9+d.s,time*.5,d.s);
+    if(m.position.y<-4) m.position.y=3.5;
+  });
+  const dist=7*Math.max(1,.85/camera.aspect);
+  camera.position.set(0,Math.sin(.68)*dist-.4,Math.cos(.68)*dist);
+  camera.lookAt(0,-.4,0);
+  renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
